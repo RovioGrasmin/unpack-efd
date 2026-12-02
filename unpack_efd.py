@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Никита Шварев
 """
-unpack_efd.py v1.1 — распаковка поставок и обновлений 1С (.efd) в .cf / .cfu.
+unpack_efd.py v1.1.1 — распаковка поставок и обновлений 1С (.efd) в .cf / .cfu.
 
 Только стандартная библиотека CPython: нет сети, нет subprocess, нет root.
 Запускается на том интерпретаторе, который уже есть в системе.
@@ -41,10 +41,10 @@ import os
 import sys
 import tempfile
 import zlib
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from struct import unpack
 
-__version__ = "1.1"
+__version__ = "1.1.1"
 
 CHUNK = 10 * 1024 * 1024            # блок чтения/записи
 FILETIME_EPOCH = datetime(1601, 1, 1)
@@ -163,13 +163,26 @@ def parse_catalog(stream):
 
 
 def filetime_to_datetime(filetime):
-    """FILETIME (100-нс от 1601-01-01) в datetime."""
+    """
+    FILETIME (100-нс от 1601-01-01) в aware datetime в UTC.
+
+    FILETIME всегда в UTC. Без явного пояса время при выводе уезжает на
+    смещение машины: на UTC+8 расхождение ровно 8 часов.
+    """
     if not filetime:
         return None
     try:
-        return FILETIME_EPOCH + timedelta(microseconds=filetime / 10)
+        stamp = FILETIME_EPOCH + timedelta(microseconds=filetime / 10)
     except (OverflowError, ValueError):
         return None
+    return stamp.replace(tzinfo=timezone.utc)
+
+
+def to_local(stamp):
+    """UTC datetime в местное время для вывода в --list."""
+    if stamp is None:
+        return None
+    return stamp.astimezone()
 
 
 def sha256_of(path):
@@ -291,7 +304,7 @@ def main(argv=None):
                     print("Язык     : %s" % (lang or "-"))
                 print("Файлов   : %d, объём: %s" % (len(files), human(total)))
                 for parts, _name, filetime, size in files:
-                    stamp = filetime_to_datetime(filetime)
+                    stamp = to_local(filetime_to_datetime(filetime))
                     when = stamp.strftime("%Y-%m-%d %H:%M") if stamp else "-"
                     print("  %-12s %s  %s" % (human(size), when, "\\".join(parts)))
                 return EXIT_OK
@@ -313,10 +326,10 @@ def main(argv=None):
                         out.write(data)
                         remaining -= len(data)
                 if not args.no_mtime:
-                    stamp = filetime_to_datetime(filetime)
+                    stamp = to_local(filetime_to_datetime(filetime))
                     if stamp:
                         try:
-                            ticks = (stamp - datetime(1970, 1, 1)).total_seconds()
+                            ticks = stamp.timestamp()
                             os.utime(target, (ticks, ticks))
                         except (OverflowError, OSError, ValueError):
                             pass

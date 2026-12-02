@@ -20,7 +20,7 @@ import sys
 import tempfile
 import unittest
 import zlib
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 SCRIPT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                       "unpack_efd.py")
@@ -98,6 +98,15 @@ class UnpackEfdTest(unittest.TestCase):
         stamp = datetime.fromtimestamp(os.path.getmtime(os.path.join(out, "1cv8.cf")))
         self.assertNotEqual(stamp.year, 2022)
 
+    def test_mtime_matches_filetime_exactly(self):
+        """mtime должен совпадать с FILETIME независимо от часового пояса машины."""
+        out = os.path.join(self.tmp, "out_epoch")
+        self.assertEqual(self.call(self.efd, out).returncode, 0)
+        expected = (datetime(1601, 1, 1) + timedelta(microseconds=FILE_TIME / 10)).replace(
+            tzinfo=timezone.utc
+        ).timestamp()
+        actual = os.path.getmtime(os.path.join(out, "1cv8.cf"))
+        self.assertAlmostEqual(actual, expected, delta=1)
     def test_rejects_unknown_header(self):
         path = self.write("h2.efd", build_efd(self.files, header=2))
         self.assertEqual(self.call("--list", path).returncode, 2)
