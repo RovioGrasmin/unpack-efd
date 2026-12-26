@@ -286,6 +286,6 @@ python3 -m unittest discover -s tests -v
 ## Файлы
 
 - `unpack_efd.py` — сам распаковщик (Python 3, stdlib).
-- `unpack_efd_manual.ru.txt` — короткая инструкция для тех, кто просто хочет распаковать.
+- `manual.md` — короткая инструкция для тех, кто просто хочет распаковать.
 
 Проверено на Ubuntu 24.04, Debian 13 (Python 3.13) и Windows 11 (Python 3.12) на реальной поставке УТ 11.5.27.113 (412 МБ): Debian и Windows дали побайтово одинаковый результат. SHA-256 файла `unpack_efd.py` (v1.1.1): `24281f5517b785f7606e53b33d08b3b9a1317d305be03efed9ef2f838d64d7cb`.
